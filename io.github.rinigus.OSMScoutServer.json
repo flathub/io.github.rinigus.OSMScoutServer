@@ -4,6 +4,8 @@
     "runtime-version": "5.15-25.08",
     "sdk": "org.kde.Sdk",
     "command": "osmscout-server-gui",
+    "rename-icon": "osmscout-server",
+    "//": "Note: org.freedesktop.DBus is used to follow closure of the clients using map matching",
     "finish-args": [
         "--filesystem=host",
         "--device=dri",
@@ -11,19 +13,9 @@
         "--socket=x11",
         "--socket=wayland",
         "--share=network",
-        /* dbus is used to follow closure of the clients using map matching */
         "--talk-name=org.freedesktop.DBus"
     ],
-    "rename-icon": "osmscout-server",
     "cleanup": [
-        "/include",
-        "/lib/mapnik",
-	"/lib/pkgconfig",
-        "/lib/*.a",
-        "/share/doc",
-        "/share/info",
-        "/share/man",
-        "/share/stylesheets",
         "/bin/c*",
         "/bin/g*",
         "/bin/inv*",
@@ -37,7 +29,17 @@
         "/bin/proj",
         "/bin/protoc",
         "/bin/shapeindex",
-        "/bin/valhalla*"
+        "/bin/valhalla*",
+        "/include",
+        "/lib/cmake",
+        "/lib/mapnik",
+        "/lib/pkgconfig",
+        "/share/doc",
+        "/share/info",
+        "/share/man",
+        "/share/stylesheets",
+        "*.la",
+        "*.a"
     ],
     "modules": [
         {
@@ -71,6 +73,7 @@
                 "--disable-data-download"
             ],
             "build-options": {
+                "cflags": "-Wno-error=implicit-function-declaration -Wno-error=incompatible-pointer-types",
                 "arch": {
                     "aarch64": {
                         "config-opts": [
@@ -83,7 +86,8 @@
                 {
                     "type": "git",
                     "url": "https://github.com/rinigus/pkg-libpostal.git",
-                    "commit": "69d0561b3d367c2db1dd7db1c4d652b865b8f83c"
+                    "//": "The latest commit from the repository",
+                    "commit": "7ed04386bdf226c5b584ac716909529634dc1810"
                 },
                 {
                     "type": "script",
@@ -91,15 +95,37 @@
                 }
             ]
         },
-        "boost.json",
-        "shared-modules/lua5.3/lua-5.3.5.json",
         {
-            "name": "protobuf",
+            "name": "boost",
+            "buildsystem": "simple",
+            "build-commands": [
+                "./bootstrap.sh --prefix=/app",
+                "./b2 -j $FLATPAK_BUILDER_N_JOBS",
+                "./b2 install"
+            ],
+            "cleanup": [ "/lib/libboost_*.a" ],
             "sources": [
                 {
                     "type": "archive",
-                    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v3.6.1/protobuf-cpp-3.6.1.tar.gz",
-                    "sha256": "b3732e471a9bb7950f090fd0457ebd2536a9ba0891b7f3785919c654fe2a2529"
+                    "url": "https://archives.boost.io/release/1.78.0/source/boost_1_78_0.tar.bz2",
+                    "sha256": "8681f175d4bdb26c52222665793eef08490d7758529330f98d3b29dd0735bccc"
+                }
+            ]
+        },
+        "shared-modules/lua5.3/lua-5.3.5.json",
+        {
+            "name": "protobuf",
+            "buildsystem": "cmake-ninja",
+            "config-opts": [
+                "-DCMAKE_BUILD_TYPE=Release",
+                "-DBUILD_SHARED_LIBS=ON",
+                "-Dprotobuf_BUILD_TESTS=OFF"
+            ],
+            "sources": [
+                {
+                    "type": "archive",
+                    "url": "https://github.com/protocolbuffers/protobuf/releases/download/v21.12/protobuf-cpp-3.21.12.tar.gz",
+                    "sha256": "4eab9b524aa5913c6fffb20b2a8abf5ef7f95a80bc0701f3a6dbb4c607f73460"
                 }
             ]
         },
@@ -120,15 +146,22 @@
         {
             "name": "valhalla-lite",
             "buildsystem": "cmake-ninja",
+            "build-options": {
+                "cxxflags": "-include algorithm -include cstdint"
+            },
             "config-opts": [
                 "-DBOOST_ROOT=/app",
-		"-DBUILD_SHARED_LIBS=OFF",
+                "-DBUILD_SHARED_LIBS=OFF",
+                "-DENABLE_TOOLS=OFF",
                 "-DENABLE_DATA_TOOLS=OFF",
                 "-DENABLE_PYTHON_BINDINGS=OFF",
                 "-DENABLE_SERVICES=OFF",
-		"-DENABLE_TESTS=OFF",
-		"-DENABLE_WERROR=OFF",
-		"-DENABLE_SINGLE_FILES_WERROR=OFF"
+                "-DENABLE_TESTS=OFF",
+                "-DENABLE_WERROR=OFF",
+                "-DENABLE_SINGLE_FILES_WERROR=OFF"
+            ],
+            "post-install": [
+                "sed -i -E 's/-l(protobuf-lite|curl)\\.[0-9.]+/-l\\1/g' /app/lib/pkgconfig/libvalhalla.pc"
             ],
             "sources": [
                 {
@@ -137,7 +170,6 @@
                     "commit": "0cc7d6ec7f2d7fe09600f66f99e19486faefc8dd"
                 }
             ]
-
         },
         {
             "name": "microhttp",
@@ -161,6 +193,9 @@
         },
         {
             "name": "python2",
+            "build-options": {
+                "cflags": "-std=gnu11"
+            },
             "cleanup": [
                 "*"
             ],
@@ -172,14 +207,14 @@
                 }
             ]
         },
-	{
+        {
             "name": "sqlite",
             "buildsystem": "simple",
             "build-commands": [
-		"./configure --prefix=/app --enable-fts5 --enable-fts3 --enable-rtree CFLAGS=\"$CFLAGS -DSQLITE_ENABLE_COLUMN_METADATA=1 -DSQLITE_SECURE_DELETE=1 -DSQLITE_ENABLE_UNLOCK_NOTIFY=1 -DSQLITE_HAVE_ISNAN=1 -DSQLITE_TEMP_STORE=1 -DSQLITE_ENABLE_DBSTAT_VTAB=1\"",
-		"make",
-		"make install"
-	    ],
+                "./configure --prefix=/app --enable-fts5 --enable-fts3 --enable-rtree CFLAGS=\"$CFLAGS -DSQLITE_ENABLE_COLUMN_METADATA=1 -DSQLITE_SECURE_DELETE=1 -DSQLITE_ENABLE_UNLOCK_NOTIFY=1 -DSQLITE_HAVE_ISNAN=1 -DSQLITE_TEMP_STORE=1 -DSQLITE_ENABLE_DBSTAT_VTAB=1\"",
+                "make",
+                "make install"
+            ],
             "sources": [
                 {
                     "type": "archive",
@@ -193,7 +228,7 @@
             "buildsystem": "simple",
             "build-commands": [
                 "make reset",
-                "./configure BOOST_INCLUDES=/app/include BOOST_LIBS=/app/lib PROJ_INCLUDES=/app/include PROJ_LIBS=/app/lib INPUT_PLUGINS=\"sqlite,shape\" PREFIX=/app LINKING=shared OPTIMIZATION=2 CPP_TESTS=no CAIRO=no PLUGIN_LINKING=static MEMORY_MAPPED_FILE=no DEMO=no MAPNIK_INDEX=no MAPNIK_RENDER=no",
+                "./configure BOOST_INCLUDES=/app/include BOOST_LIBS=/app/lib PROJ_INCLUDES=/app/include PROJ_LIBS=/app/lib INPUT_PLUGINS=\"sqlite,shape\" PREFIX=/app LINKING=shared OPTIMIZATION=2 CPP_TESTS=no CAIRO=no PLUGIN_LINKING=static MEMORY_MAPPED_FILE=no DEMO=no MAPNIK_INDEX=no MAPNIK_RENDER=no CUSTOM_CXXFLAGS=\"-std=c++17\"",
                 "make install",
                 "cp -r deps/mapbox/variant/include/mapbox /app/include"
             ],
@@ -240,8 +275,8 @@
             "name": "date",
             "buildsystem": "cmake-ninja",
             "config-opts": [
-		"-DENABLE_DATE_TESTING=OFF",
-		"-DBUILD_TZ_LIB=ON"
+                "-DENABLE_DATE_TESTING=OFF",
+                "-DBUILD_TZ_LIB=ON"
             ],
             "sources": [
                 {
