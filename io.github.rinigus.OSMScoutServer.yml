@@ -4,17 +4,18 @@ runtime-version: '6.11'
 sdk: org.kde.Sdk
 command: osmscout-server-gui
 
+rename-appdata-file: osmscout-server.appdata.xml
+rename-icon: osmscout-server
+
 finish-args:
   - --filesystem=host
   - --device=dri
   - --share=ipc
-  - --socket=x11
+  - --socket=fallback-x11
   - --socket=wayland
   - --share=network
   # D-Bus is used to follow closure of clients using map matching.
   - --talk-name=org.freedesktop.DBus
-rename-icon: osmscout-server
-
 cleanup:
   - /include
   - /lib/pkgconfig
