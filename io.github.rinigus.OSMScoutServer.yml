@@ -1,0 +1,128 @@
+app-id: io.github.rinigus.OSMScoutServer
+runtime: org.kde.Platform
+runtime-version: '6.11'
+sdk: org.kde.Sdk
+command: osmscout-server-gui
+
+rename-appdata-file: osmscout-server.appdata.xml
+rename-icon: osmscout-server
+
+finish-args:
+  - --filesystem=host
+  - --device=dri
+  - --share=ipc
+  - --socket=fallback-x11
+  - --socket=wayland
+  - --share=network
+  # D-Bus is used to follow closure of clients using map matching.
+  - --talk-name=org.freedesktop.DBus
+cleanup:
+  - /include
+  - /lib/pkgconfig
+  - /lib/*.a
+  - /share/doc
+  - /share/info
+  - /share/man
+  - /bin/kc*
+  - /bin/libpostal_data
+  - /bin/marisa*
+  - /bin/protoc
+  - /bin/valhalla*
+
+modules:
+  - name: kyoto
+    config-opts:
+      - --disable-atomic
+    sources:
+      - type: archive
+        url: https://dbmx.net/kyotocabinet/pkg/kyotocabinet-1.2.80.tar.gz
+        sha256: 4c85d736668d82920bfdbdb92ac3d66b7db1108f09581a769dd9160a02def349
+
+  - name: marisa
+    sources:
+      - type: archive
+        url: https://github.com/s-yata/marisa-trie/archive/refs/tags/v0.2.7.tar.gz
+        sha256: d4e0097d3a78e2799dfc55c73420d1a43797a2986a4105facfe9a33f4b0ba3c2
+      - type: script
+        commands:
+          - autoreconf -fi
+
+  - name: libpostal
+    config-opts:
+      - --datadir=/app/shared/libpostal/data
+      - --disable-data-download
+    build-options:
+      arch:
+        aarch64:
+          config-opts:
+            - --disable-sse2
+    sources:
+      - type: git
+        url: https://github.com/openvenues/libpostal.git
+        commit: ffafa3fcd687631955453df70906c53d5677ce9a
+      - type: script
+        commands:
+          - exec ./bootstrap.sh
+
+  - name: boost
+    buildsystem: simple
+    build-commands:
+      - ./bootstrap.sh --prefix=/app
+      - ./b2 -j $FLATPAK_BUILDER_N_JOBS
+      - ./b2 install
+    cleanup:
+      - /lib/libboost_*.a
+    sources:
+      - type: archive
+        url: https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.tar.xz
+        sha256: 1baff5ff15cf3a36b09711761b2487bab4ad8a32b752419e60ea0c99ee04320f
+
+  - name: protobuf
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -Dprotobuf_BUILD_TESTS=OFF
+      - -Dprotobuf_BUILD_SHARED_LIBS=ON
+      - -Dprotobuf_LOCAL_DEPENDENCIES_ONLY=ON
+    sources:
+      - type: archive
+        url: https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protobuf-36.2.tar.gz
+        sha256: 3d9642a662d10e68ebae5e53f14dcce5105684212d5078f8e0d47d1ab3ae6b64
+
+  - name: valhalla-lite
+    buildsystem: cmake-ninja
+    config-opts:
+      - -DBOOST_ROOT=/app
+      - -DBUILD_SHARED_LIBS=ON
+      - -DENABLE_TOOLS=OFF
+      - -DENABLE_DATA_TOOLS=OFF
+      - -DENABLE_PYTHON_BINDINGS=OFF
+      - -DENABLE_SERVICES=OFF
+      - -DENABLE_TESTS=OFF
+      - -DENABLE_WERROR=OFF
+      - -DENABLE_SINGLE_FILES_WERROR=OFF
+    sources:
+      - type: git
+        url: https://github.com/valhalla/valhalla.git
+        commit: 5c7f918e61306521d79cc4496d40c19c5305fa4b
+
+  - name: microhttp
+    sources:
+      - type: archive
+        url: https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.11.tar.gz
+        sha256: f227a044b75688e449b58ddedf0582255cc562899ff69f173a8ef76439744b4e
+
+  - name: osmscout-server
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DFLAVOR=kirigami6
+      - -DWITH_SYSTEMD=OFF
+      - -DWITH_DBUS_ACTIVATION=ON
+      - -DDBUS_SERVICE_PATH=/app/share/dbus-1/services
+    post-install:
+      - install -Dm644 ../packaging/flatpak/io.github.rinigus.OSMScoutServer.desktop /app/share/applications/io.github.rinigus.OSMScoutServer.desktop
+    sources:
+      - type: git
+        url: https://github.com/rinigus/osmscout-server.git
+        commit: 526aeb85054ade00e0f57806a86d572340a48b2d
