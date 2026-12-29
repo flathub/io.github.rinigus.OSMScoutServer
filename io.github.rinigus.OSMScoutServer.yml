@@ -125,4 +125,4 @@ modules:
     sources:
       - type: git
         url: https://github.com/rinigus/osmscout-server.git
-        commit: 38cb596464b660399d0d872af733288270c00479
+        commit: 526aeb85054ade00e0f57806a86d572340a48b2d
