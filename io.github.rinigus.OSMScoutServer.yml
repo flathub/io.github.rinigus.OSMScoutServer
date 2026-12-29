@@ -34,14 +34,17 @@ modules:
       - --disable-atomic
     sources:
       - type: archive
-        url: https://dbmx.net/kyotocabinet/pkg/kyotocabinet-1.2.79.tar.gz
-        sha256: 67fb1da4ae2a86f15bb9305f26caa1a7c0c27d525464c71fd732660a95ae3e1d
+        url: https://dbmx.net/kyotocabinet/pkg/kyotocabinet-1.2.80.tar.gz
+        sha256: 4c85d736668d82920bfdbdb92ac3d66b7db1108f09581a769dd9160a02def349
 
   - name: marisa
     sources:
       - type: archive
-        url: https://github.com/s-yata/marisa-trie/releases/download/v0.2.5/marisa-0.2.5.tar.gz
-        sha256: 0e9a61052764e99ffeea793a0bb1d40947df6cd2c353e294823ce5652bcb2ea6
+        url: https://github.com/s-yata/marisa-trie/archive/refs/tags/v0.2.7.tar.gz
+        sha256: d4e0097d3a78e2799dfc55c73420d1a43797a2986a4105facfe9a33f4b0ba3c2
+      - type: script
+        commands:
+          - autoreconf -fi
 
   - name: libpostal
     config-opts:
