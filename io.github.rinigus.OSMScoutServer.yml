@@ -1,6 +1,6 @@
 app-id: io.github.rinigus.OSMScoutServer
 runtime: org.kde.Platform
-runtime-version: 5.15-23.08
+runtime-version: '6.11'
 sdk: org.kde.Sdk
 command: osmscout-server-gui
 
@@ -17,26 +17,15 @@ rename-icon: osmscout-server
 
 cleanup:
   - /include
-  - /lib/mapnik
   - /lib/pkgconfig
   - /lib/*.a
   - /share/doc
   - /share/info
   - /share/man
-  - /share/stylesheets
-  - /bin/c*
-  - /bin/g*
-  - /bin/inv*
   - /bin/kc*
   - /bin/libpostal_data
-  - /bin/lua
-  - /bin/luac
-  - /bin/mapnik-config
   - /bin/marisa*
-  - /bin/nad2bin
-  - /bin/proj
   - /bin/protoc
-  - /bin/shapeindex
   - /bin/valhalla*
 
 modules:
@@ -55,7 +44,6 @@ modules:
         sha256: 0e9a61052764e99ffeea793a0bb1d40947df6cd2c353e294823ce5652bcb2ea6
 
   - name: libpostal
-    subdir: libpostal
     config-opts:
       - --datadir=/app/shared/libpostal/data
       - --disable-data-download
@@ -66,39 +54,55 @@ modules:
             - --disable-sse2
     sources:
       - type: git
-        url: https://github.com/rinigus/pkg-libpostal.git
-        commit: 69d0561b3d367c2db1dd7db1c4d652b865b8f83c
+        url: https://github.com/openvenues/libpostal.git
+        commit: ffafa3fcd687631955453df70906c53d5677ce9a
       - type: script
         commands:
           - exec ./bootstrap.sh
 
-  - boost.json
+  - name: boost
+    buildsystem: simple
+    build-commands:
+      - ./bootstrap.sh --prefix=/app
+      - ./b2 -j $FLATPAK_BUILDER_N_JOBS
+      - ./b2 install
+    cleanup:
+      - /lib/libboost_*.a
+    sources:
+      - type: archive
+        url: https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.tar.xz
+        sha256: 1baff5ff15cf3a36b09711761b2487bab4ad8a32b752419e60ea0c99ee04320f
 
-  - shared-modules/lua5.3/lua-5.3.5.json
+  - name: abseil-cpp
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DABSL_BUILD_TESTING=OFF
+      - -DABSL_PROPAGATE_CXX_STD=ON
+      - -DBUILD_SHARED_LIBS=ON
+    sources:
+      - type: archive
+        url: https://github.com/abseil/abseil-cpp/releases/download/20260817.0/abseil-cpp-20260817.0.tar.gz
+        sha256: f7e05179df39c45434cad433f5783840bb3788ef322976f9138bc6b72b3a107d
 
   - name: protobuf
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -Dprotobuf_BUILD_TESTS=OFF
+      - -Dprotobuf_BUILD_SHARED_LIBS=ON
+      - -Dprotobuf_LOCAL_DEPENDENCIES_ONLY=ON
     sources:
       - type: archive
-        url: https://github.com/protocolbuffers/protobuf/releases/download/v3.6.1/protobuf-cpp-3.6.1.tar.gz
-        sha256: b3732e471a9bb7950f090fd0457ebd2536a9ba0891b7f3785919c654fe2a2529
-
-  - name: lz4
-    subdir: lib
-    no-autogen: true
-    make-args:
-      - lib
-    make-install-args:
-      - PREFIX=/app
-    sources:
-      - type: archive
-        url: https://github.com/lz4/lz4/archive/v1.8.3/lz4-1.8.3.tar.gz
-        sha256: 33af5936ac06536805f9745e0b6d61da606a1f8b4cc5c04dd3cbaca3b9b4fc43
+        url: https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protobuf-37.1.tar.gz
+        sha256: 860ce50b453364b758cec7edd13d9adbb999e00eca5a535bc5bbe5c0d2e7cb61
 
   - name: valhalla-lite
     buildsystem: cmake-ninja
     config-opts:
       - -DBOOST_ROOT=/app
-      - -DBUILD_SHARED_LIBS=OFF
+      - -DBUILD_SHARED_LIBS=ON
+      - -DENABLE_TOOLS=OFF
       - -DENABLE_DATA_TOOLS=OFF
       - -DENABLE_PYTHON_BINDINGS=OFF
       - -DENABLE_SERVICES=OFF
@@ -108,89 +112,25 @@ modules:
     sources:
       - type: git
         url: https://github.com/valhalla/valhalla.git
-        commit: 0cc7d6ec7f2d7fe09600f66f99e19486faefc8dd
+        commit: 5c7f918e61306521d79cc4496d40c19c5305fa4b
 
   - name: microhttp
     sources:
       - type: archive
-        url: https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-0.9.59.tar.gz
-        sha256: 9b9ccd7d0b11b0e179f1f58dc2caa3e0c62c8609e1e1dc7dcaadf941b67d923c
-
-  - name: proj
-    sources:
-      - type: archive
-        url: http://download.osgeo.org/proj/proj-5.2.0.tar.gz
-        sha256: ef919499ffbc62a4aae2659a55e2b25ff09cccbbe230656ba71c6224056c7e60
-
-  - name: python2
-    cleanup:
-      - '*'
-    sources:
-      - type: archive
-        url: https://www.python.org/ftp/python/2.7.18/Python-2.7.18.tar.xz
-        sha256: b62c0e7937551d0cc02b8fd5cb0f544f9405bafc9a54d3808ed4594812edef43
-
-  - name: sqlite
-    buildsystem: simple
-    build-commands:
-      - ./configure --prefix=/app --enable-fts5 --enable-fts3 --enable-rtree CFLAGS="$CFLAGS -DSQLITE_ENABLE_COLUMN_METADATA=1 -DSQLITE_SECURE_DELETE=1 -DSQLITE_ENABLE_UNLOCK_NOTIFY=1 -DSQLITE_HAVE_ISNAN=1 -DSQLITE_TEMP_STORE=1 -DSQLITE_ENABLE_DBSTAT_VTAB=1"
-      - make
-      - make install
-    sources:
-      - type: archive
-        url: https://www.sqlite.org/2020/sqlite-autoconf-3340000.tar.gz
-        sha256: bf6db7fae37d51754737747aaaf413b4d6b3b5fbacd52bdb2d0d6e5b2edd9aee
-
-  - name: mapnik
-    buildsystem: simple
-    build-commands:
-      - make reset
-      - ./configure BOOST_INCLUDES=/app/include BOOST_LIBS=/app/lib PROJ_INCLUDES=/app/include PROJ_LIBS=/app/lib INPUT_PLUGINS="sqlite,shape" PREFIX=/app LINKING=shared OPTIMIZATION=2 CPP_TESTS=no CAIRO=no PLUGIN_LINKING=static MEMORY_MAPPED_FILE=no DEMO=no MAPNIK_INDEX=no MAPNIK_RENDER=no
-      - make install
-      - cp -r deps/mapbox/variant/include/mapbox /app/include
-    sources:
-      - type: archive
-        url: https://github.com/mapnik/mapnik/releases/download/v3.1.0/mapnik-v3.1.0.tar.bz2
-        sha256: 43d76182d2a975212b4ad11524c74e577576c11039fdab5286b828397d8e6261
-      - type: patch
-        path: patches/mapnik/mapnik.twkb.patch
-      - type: patch
-        path: patches/mapnik/mapnik.stdint.patch
-      - type: patch
-        path: patches/mapnik/mapnik.gcc14.patch
-      - type: patch
-        path: patches/mapnik/mapnik.issue3384.patch
-
-  - name: osmscout-server-fonts
-    buildsystem: simple
-    build-commands:
-      - mkdir /app/share/osmscout-server-fonts
-      - cp -r fonts /app/share/osmscout-server-fonts
-    sources:
-      - type: git
-        url: https://github.com/rinigus/osmscout-server-fonts.git
-        commit: 9d550dc777695c4f731ac854aaec91bee79efde0
-
-  - name: date
-    buildsystem: cmake-ninja
-    config-opts:
-      - -DENABLE_DATE_TESTING=OFF
-      - -DBUILD_TZ_LIB=ON
-    sources:
-      - type: git
-        url: https://github.com/HowardHinnant/date.git
-        commit: 77bd6b92a4f7f6a1bbbc44952e6502a3448376b0
+        url: https://ftp.gnu.org/gnu/libmicrohttpd/libmicrohttpd-1.0.11.tar.gz
+        sha256: f227a044b75688e449b58ddedf0582255cc562899ff69f173a8ef76439744b4e
 
   - name: osmscout-server
-    buildsystem: simple
-    build-commands:
-      - qmake PREFIX=/app SCOUT_FLAVOR=kirigami CONFIG+="disable_systemd" CONFIG+=use_dbusactivation DBUS_SERVICE_PATH=/app/share/dbus-1/services osmscout-server.pro
-      - make -j $FLATPAK_BUILDER_N_JOBS install
-      - mkdir -p /app/share/applications
-      - mkdir -p /app/share/appdata
-      - install -D packaging/flatpak/io.github.rinigus.OSMScoutServer.desktop /app/share/applications
-      - install -D packaging/osmscout-server.appdata.xml /app/share/appdata/io.github.rinigus.OSMScoutServer.appdata.xml
+    buildsystem: cmake-ninja
+    builddir: true
+    config-opts:
+      - -DFLAVOR=kirigami6
+      - -DWITH_SYSTEMD=OFF
+      - -DWITH_DBUS_ACTIVATION=ON
+      - -DDBUS_SERVICE_PATH=/app/share/dbus-1/services
+    post-install:
+      - install -Dm644 ../packaging/flatpak/io.github.rinigus.OSMScoutServer.desktop /app/share/applications/io.github.rinigus.OSMScoutServer.desktop
     sources:
       - type: git
         url: https://github.com/rinigus/osmscout-server.git
-        commit: 8d4850484248a17fcf9f7b69c47459aafaa5d43f
+        commit: 38cb596464b660399d0d872af733288270c00479
