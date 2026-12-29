@@ -73,18 +73,6 @@ modules:
         url: https://github.com/boostorg/boost/releases/download/boost-1.93.0/boost-1.93.0-b2-nodocs.tar.xz
         sha256: 1baff5ff15cf3a36b09711761b2487bab4ad8a32b752419e60ea0c99ee04320f
 
-  - name: abseil-cpp
-    buildsystem: cmake-ninja
-    builddir: true
-    config-opts:
-      - -DABSL_BUILD_TESTING=OFF
-      - -DABSL_PROPAGATE_CXX_STD=ON
-      - -DBUILD_SHARED_LIBS=ON
-    sources:
-      - type: archive
-        url: https://github.com/abseil/abseil-cpp/releases/download/20260817.0/abseil-cpp-20260817.0.tar.gz
-        sha256: f7e05179df39c45434cad433f5783840bb3788ef322976f9138bc6b72b3a107d
-
   - name: protobuf
     buildsystem: cmake-ninja
     builddir: true
@@ -94,8 +82,8 @@ modules:
       - -Dprotobuf_LOCAL_DEPENDENCIES_ONLY=ON
     sources:
       - type: archive
-        url: https://github.com/protocolbuffers/protobuf/releases/download/v37.1/protobuf-37.1.tar.gz
-        sha256: 860ce50b453364b758cec7edd13d9adbb999e00eca5a535bc5bbe5c0d2e7cb61
+        url: https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protobuf-36.2.tar.gz
+        sha256: 3d9642a662d10e68ebae5e53f14dcce5105684212d5078f8e0d47d1ab3ae6b64
 
   - name: valhalla-lite
     buildsystem: cmake-ninja
